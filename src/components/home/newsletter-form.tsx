@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import Link from "next/link";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -8,6 +9,7 @@ import { useI18n } from "@/components/providers/i18n";
 import { Button } from "@/components/ui/button";
 import { newsletterSchema } from "@/lib/validation/schemas";
 import { cn } from "@/lib/utils";
+import { isStaticExport } from "@/lib/supabase/config";
 
 const schema = newsletterSchema.pick({ email: true, consent: true });
 type Values = z.infer<typeof schema>;
@@ -20,6 +22,7 @@ export function NewsletterForm({ compact }: { compact?: boolean }) {
 
   const onSubmit = async (v: Values) => {
     setServerError(false);
+    if (isStaticExport) return setDone({ delivered: false });
     const res = await fetch("/api/newsletter", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...v, lang }) });
     if (!res.ok) return setServerError(true);
     setDone(await res.json());
@@ -66,9 +69,9 @@ export function NewsletterForm({ compact }: { compact?: boolean }) {
         <input type="checkbox" className="mt-0.5 accent-[var(--accent)]" {...register("consent")} />
         <span>
           {t.newsletter.consent}{" "}
-          <a href={href("/legal/privacy")} className="underline underline-offset-2 hover:text-accent">
+          <Link href={href("/legal/privacy")} className="underline underline-offset-2 hover:text-accent">
             {t.nav.privacy}
-          </a>
+          </Link>
         </span>
       </label>
       {formState.errors.consent && <p className="mt-1 text-xs text-danger">{t.auth.errors.terms}</p>}

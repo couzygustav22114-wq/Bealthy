@@ -14,7 +14,7 @@ import { Footer } from "@/components/layout/footer";
 import { RouteProgress } from "@/components/layout/route-progress";
 import { Backdrop } from "@/components/layout/backdrop";
 import { IntegrationsProvider } from "@/components/providers/integrations";
-import { integrations } from "@/lib/supabase/config";
+import { integrations, isStaticExport } from "@/lib/supabase/config";
 
 const manrope = Manrope({
   subsets: ["latin", "cyrillic", "cyrillic-ext"],
@@ -47,6 +47,8 @@ export async function generateMetadata({
     title: { default: t.meta.title, template: `%s · BEALTHY` },
     description: t.meta.description,
     applicationName: "BEALTHY",
+    // The GitHub Pages build is a public demo (fictional specialists, draft legal texts): keep it out of search engines.
+    ...(isStaticExport ? { robots: { index: false, follow: false } } : {}),
     alternates: {
       canonical: `/${lang}`,
       languages: { mn: "/mn", en: "/en", "x-default": "/mn" },

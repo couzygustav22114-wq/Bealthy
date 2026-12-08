@@ -10,6 +10,9 @@ import { CrisisBox } from "@/components/content/crisis-box";
 import { MeshPanel } from "@/components/ui/mesh";
 import { Badge } from "@/components/ui/primitives";
 import { cn, uid } from "@/lib/utils";
+import { isCrisisText } from "@/config/crisis";
+import { isStaticExport } from "@/lib/supabase/config";
+import { demoAnswer, relevantHits, toSources } from "@/lib/assistant/demo";
 
 type Source = { title: string; path: string; kind: "topics" | "articles" | "tests" | "specialists" | "pages" };
 type Msg = { id: string; role: "user" | "assistant"; content: string; sources?: Source[]; crisis?: boolean; error?: string };
@@ -98,6 +101,21 @@ export function AssistantChat() {
     abortRef.current = ctrl;
     const errorText = { refusal: a.refusal, rate: a.rateLimited, unavailable: a.unavailable };
     try {
+      if (isStaticExport) {
+        // Static host (GitHub Pages): no server, so answer in the browser from the site's own content.
+        if (isCrisisText(q)) {
+          patch(aid, (m) => ({ ...m, crisis: true, content: a.crisisReply }));
+          return;
+        }
+        const hits = relevantHits(q, lang);
+        patch(aid, (m) => ({ ...m, sources: toSources(hits) }));
+        for (const chunk of demoAnswer(hits, a).match(/[\s\S]{1,24}/g) ?? []) {
+          if (ctrl.signal.aborted) return;
+          patch(aid, (m) => ({ ...m, content: m.content + chunk }));
+          await new Promise((r) => setTimeout(r, 18));
+        }
+        return;
+      }
       const res = await fetch("/api/assistant", {
         method: "POST",
         headers: { "Content-Type": "application/json" },

@@ -1,10 +1,42 @@
 # Deployment
 
-The site deploys to **Vercel** as a standard Next.js 16 app. It also builds and runs anywhere Node.js 20.9+ runs (`npm run build && npm run start`).
+There are two ways to publish BEALTHY:
 
-Nothing has been deployed or pushed yet. Every step below is yours to run.
+| | GitHub Pages (demo) | Vercel (full) |
+|---|---|---|
+| Cost | free (public repository) | free hobby tier, paid for commercial use |
+| Server features (AI with Claude, saving contact/newsletter, server-checked admin) | no: demo versions run in the browser | yes |
+| Supabase sign-in | possible (browser-only), not set up | yes |
+| Good for | showing the site to people | real users |
 
-## 1. Before you deploy
+## GitHub Pages (static demo)
+
+The repository has a workflow, `.github/workflows/pages.yml`, that builds a static copy on every push to `main` and publishes it to `https://<owner>.github.io/<repository>/`.
+
+One-time setup: repository **Settings → Pages → Build and deployment → Source: GitHub Actions**. Free GitHub accounts can only publish Pages from a **public** repository.
+
+What the workflow does:
+
+1. `node scripts/prepare-static.mjs --yes` removes the parts that need a server: `src/app/api`, `src/proxy.ts`, the catch-all 404 route, and the sitemap/robots route handlers. (Never run it in your working copy.)
+2. Builds with `NEXT_PUBLIC_STATIC_EXPORT=1` and `NEXT_PUBLIC_BASE_PATH=/<repository>`. `next.config.ts` then switches to `output: "export"`, adds the base path and trailing slashes, and turns off Cache Components (not supported with static export yet).
+3. `node scripts/finish-static.mjs` writes `out/index.html` (sends visitors to `/mn/` or `/en/` by cookie, then browser language), `out/404.html` (adds the missing language prefix, otherwise shows a 404), and `.nojekyll`.
+
+In the static copy the AI assistant answers from the site's own articles in the browser, the contact and newsletter forms show their honest "not sent" result, every page is marked `noindex` (it is a demo with fictional specialists and draft legal texts), and there is no sitemap.
+
+To try the static build locally (in a throwaway copy of the project):
+
+```bash
+node scripts/prepare-static.mjs --yes
+NEXT_PUBLIC_STATIC_EXPORT=1 NEXT_PUBLIC_BASE_PATH=/bealthy npx next build
+NEXT_PUBLIC_BASE_PATH=/bealthy node scripts/finish-static.mjs
+# serve: put ./out at /bealthy on any static server
+```
+
+## Vercel (full site)
+
+The site deploys to **Vercel** as a standard Next.js 16 app. It also builds and runs anywhere Node.js 20.9+ runs (`npm run build && npm run start`). Nothing has been deployed to Vercel yet.
+
+### 1. Before you deploy
 
 ```bash
 npm install
@@ -15,20 +47,11 @@ npm run build
 
 All four passed at the end of phase 6 (no warnings).
 
-## 2. Put the code in a Git repository
+### 2. Git repository
 
-Vercel deploys from GitHub, GitLab or Bitbucket. `.gitignore` already excludes `node_modules`, `.next` and every `.env*` file except `.env.example`.
+The code is on GitHub. Vercel can import it directly. `.gitignore` excludes `node_modules`, `.next`, `out` and every `.env*` file except `.env.example`.
 
-```bash
-git init
-git add .
-git commit -m "BEALTHY initial version"
-# create an empty private repository on GitHub, then:
-git remote add origin https://github.com/<you>/bealthy.git
-git push -u origin main
-```
-
-## 3. Supabase (optional, but needed for real accounts)
+### 3. Supabase (optional, but needed for real accounts)
 
 1. Create a project at supabase.com (choose a region close to Mongolia, for example Singapore or Tokyo).
 2. Apply `supabase/migrations/0001_init.sql` (SQL Editor, or `supabase db push`).
@@ -39,7 +62,7 @@ git push -u origin main
 
 Never put the **service-role** key in a `NEXT_PUBLIC_` variable or in client code.
 
-## 4. Vercel
+### 4. Vercel
 
 1. vercel.com → Add New → Project → import the repository. Framework preset: Next.js. Build command and output stay default.
 2. Environment variables (Project → Settings → Environment Variables):
@@ -55,7 +78,7 @@ Never put the **service-role** key in a `NEXT_PUBLIC_` variable or in client cod
    `NEXT_PUBLIC_*` values are baked in at build time: redeploy after changing them.
 3. Deploy. Then add your domain under Project → Settings → Domains.
 
-## 5. After the first deploy
+### 5. After the first deploy
 
 - Open `/mn`, `/en`, `/sitemap.xml` and `/robots.txt`.
 - Register, confirm the email, sign in, open the dashboard.

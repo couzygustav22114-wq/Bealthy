@@ -1,0 +1,56 @@
+# Builds a static, demo-mode copy of BEALTHY and publishes it to GitHub Pages:
+#   https://<owner>.github.io/<repository>/
+# One-time setup: repository Settings → Pages → Build and deployment → Source: "GitHub Actions".
+# The static build has no server: API routes and the proxy are removed first, and the AI assistant,
+# contact form and newsletter run their in-browser demo versions. See docs/DEPLOYMENT.md.
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      NEXT_PUBLIC_STATIC_EXPORT: "1"
+      NEXT_PUBLIC_BASE_PATH: /${{ github.event.repository.name }}
+      NEXT_PUBLIC_SITE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Remove server-only parts (API routes, proxy, sitemap/robots handlers)
+        run: node scripts/prepare-static.mjs --yes
+      - name: Build static site
+        run: npx next build
+      - name: Add root redirect, 404 page and .nojekyll
+        run: node scripts/finish-static.mjs
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: out
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

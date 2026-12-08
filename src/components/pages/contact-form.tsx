@@ -9,6 +9,7 @@ import { useI18n } from "@/components/providers/i18n";
 import { useAuth } from "@/components/providers/auth";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select, Textarea } from "@/components/ui/form";
+import { isStaticExport } from "@/lib/supabase/config";
 import { contactSchema } from "@/lib/validation/schemas";
 
 type Values = z.infer<typeof contactSchema>;
@@ -40,6 +41,8 @@ export function ContactForm() {
 
   const onSubmit = async (v: Values) => {
     setServerError(false);
+    // Static host (GitHub Pages): there is no server to receive the message, so show the honest demo result.
+    if (isStaticExport) return setDone({ delivered: false });
     const res = await fetch("/api/contact", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...v, lang, website }) }).catch(() => null);
     if (!res?.ok) return setServerError(true);
     setDone(await res.json());

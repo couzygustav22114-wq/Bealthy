@@ -16,6 +16,7 @@ import { useI18n } from "@/components/providers/i18n";
 import { useToast } from "@/components/providers/toast";
 import { loginSchema, registerSchema } from "@/lib/validation/schemas";
 import { getSupabaseBrowser } from "@/lib/supabase/client";
+import { basePath } from "@/lib/supabase/config";
 import { Checkbox, Field, Input } from "@/components/ui/form";
 import { Notice } from "@/components/ui/primitives";
 import { Button } from "@/components/ui/button";
@@ -194,7 +195,7 @@ function ForgotPassword({ defaultEmail, onBack }: { defaultEmail: string; onBack
     const sb = getSupabaseBrowser();
     if (!sb) return;
     setState("sending");
-    await sb.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/${lang}/login` });
+    await sb.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}${basePath}/${lang}/login` });
     // Same message whether or not the account exists (no account enumeration).
     setState("sent");
   }

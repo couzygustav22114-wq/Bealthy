@@ -2,7 +2,8 @@ import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import { getDictionary } from "@/dictionaries";
 import { isCrisisText } from "@/config/crisis";
-import { searchSite, type SearchHit } from "@/lib/search";
+import type { SearchHit } from "@/lib/search";
+import { demoAnswer, relevantHits, toSources } from "@/lib/assistant/demo";
 import { systemPrompt } from "@/lib/assistant/system-prompt";
 import { integrations } from "@/lib/supabase/config";
 
@@ -48,13 +49,6 @@ function rateLimited(ip: string) {
 let client: Anthropic | null = null;
 const getClient = () => (client ??= new Anthropic());
 
-function firstSentences(text: string, max = 340) {
-  if (text.length <= max) return text;
-  const cut = text.slice(0, max);
-  const end = Math.max(cut.lastIndexOf(". "), cut.lastIndexOf("."));
-  return end > 120 ? cut.slice(0, end + 1) : cut.trimEnd() + "…";
-}
-
 export async function POST(req: Request) {
   let body: z.infer<typeof bodySchema>;
   try {
@@ -66,10 +60,8 @@ export async function POST(req: Request) {
   const t = getDictionary(lang).assistant;
   const question = messages[messages.length - 1].content;
   const aiEnabled = integrations.ai;
-  const found = searchSite(question, lang, { limit: 4, kinds: ["topics", "articles", "tests", "pages"] });
-  // Keep only results reasonably close to the best match.
-  const hits = found.filter((h) => h.score >= found[0].score * 0.5);
-  const sources = hits.slice(0, 3).map((h) => ({ title: h.title, path: h.path, kind: h.kind }));
+  const hits = relevantHits(question, lang);
+  const sources = toSources(hits);
 
   const encoder = new TextEncoder();
   const stream = new ReadableStream<Uint8Array>({
@@ -87,14 +79,7 @@ export async function POST(req: Request) {
 
         if (!aiEnabled) {
           send({ type: "meta", mode: "demo", sources });
-          let answer: string;
-          if (!hits.length) answer = t.demoNoMatch;
-          else {
-            const top = hits[0];
-            const detail = top.body ? `\n\n${firstSentences(top.body)}` : "";
-            answer = `${t.demoIntro}\n\n**${top.title}**\n${top.snippet}${detail}`;
-            if (hits.length > 1) answer += `\n\n${t.demoMore}\n${hits.slice(1, 3).map((h) => `- ${h.title}`).join("\n")}`;
-          }
+          const answer = demoAnswer(hits, t);
           // Reveal in small chunks so demo and AI answers feel the same in the UI.
           for (const chunk of answer.match(/[\s\S]{1,24}/g) ?? []) {
             if (req.signal.aborted) return;
