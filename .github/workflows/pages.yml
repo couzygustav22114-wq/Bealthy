@@ -1,5 +1,5 @@
 # Builds a static, demo-mode copy of BEALTHY and publishes it to GitHub Pages:
-#   https://<owner>.github.io/<repository>/
+#   https://<owner>.github.io/<repository>/   or, for a repository named <owner>.github.io, https://<owner>.github.io/
 # One-time setup: repository Settings → Pages → Build and deployment → Source: "GitHub Actions".
 # The static build has no server: API routes and the proxy are removed first, and the AI assistant,
 # contact form and newsletter run their in-browser demo versions. See docs/DEPLOYMENT.md.
@@ -24,11 +24,24 @@ jobs:
     runs-on: ubuntu-latest
     env:
       NEXT_PUBLIC_STATIC_EXPORT: "1"
-      NEXT_PUBLIC_BASE_PATH: /${{ github.event.repository.name }}
-      NEXT_PUBLIC_SITE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}
       NEXT_TELEMETRY_DISABLED: "1"
     steps:
       - uses: actions/checkout@v7
+      # A repository named <owner>.github.io is served at the domain root; any other at /<repository>.
+      - name: Work out the site address
+        env:
+          REPO: ${{ github.event.repository.name }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          owner_lc=$(echo "$OWNER" | tr '[:upper:]' '[:lower:]')
+          repo_lc=$(echo "$REPO" | tr '[:upper:]' '[:lower:]')
+          if [ "$repo_lc" = "$owner_lc.github.io" ]; then
+            echo "NEXT_PUBLIC_BASE_PATH=" >> "$GITHUB_ENV"
+            echo "NEXT_PUBLIC_SITE_URL=https://$owner_lc.github.io" >> "$GITHUB_ENV"
+          else
+            echo "NEXT_PUBLIC_BASE_PATH=/$REPO" >> "$GITHUB_ENV"
+            echo "NEXT_PUBLIC_SITE_URL=https://$owner_lc.github.io/$REPO" >> "$GITHUB_ENV"
+          fi
       - uses: actions/setup-node@v7
         with:
           node-version: 22
