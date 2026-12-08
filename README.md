@@ -7,7 +7,7 @@ A bilingual (Mongolian/English) platform for psychology, neuroscience, personal 
 > Яаралтай үед **103** (түргэн тусламж) эсвэл **108** (хүүхдийн тусламжийн утас) руу залгана уу.
 > This site does not replace professional care. Online questionnaires are not diagnoses.
 
-**Демо / Live demo:** https://couzygustav22114-wq.github.io/bealthy/ (GitHub Pages, демо горим / demo mode)
+**Демо / Live demo:** https://couzygustav22114-wq.github.io/Bealthy/ (GitHub Pages, демо горим / demo mode)
 
 ---
 
